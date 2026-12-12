@@ -1,0 +1,11 @@
+apiVersion: v2
+name: dynamic-dns-operator
+description: Keep DNS records pointed at the cluster's public IP, learned over DNS and published through external-dns.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/imaustink/dynamic-dns-operator
+sources:
+  - https://github.com/imaustink/dynamic-dns-operator
+keywords: [dns, ddns, dynamic-dns, external-dns, operator]

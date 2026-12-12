@@ -1,0 +1,28 @@
+{{- if and .Values.metrics.enabled .Values.metrics.prometheusRule.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "dynamic-dns-operator.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dynamic-dns-operator.labels" . | nindent 4 }}
+    {{- with .Values.metrics.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+  - name: dynamic-dns-operator
+    rules:
+    - alert: DynamicDNSRecordNotReady
+      expr: max by (namespace, record) (dynamic_dns_record_ready) == 0
+      for: {{ .Values.metrics.prometheusRule.for }}
+      labels:
+        severity: {{ .Values.metrics.prometheusRule.severity }}
+      annotations:
+        summary: "DynamicDNSRecord {{`{{ $labels.namespace }}/{{ $labels.record }}`}} can't follow the public address"
+        description: >-
+          The record has kept its last address for {{ .Values.metrics.prometheusRule.for }}:
+          its resolvers don't agree, agree on an address that isn't public, or its
+          DNSEndpoint is owned by something else. See the Ready condition:
+          kubectl -n {{`{{ $labels.namespace }}`}} describe dynamicdnsrecord {{`{{ $labels.record }}`}}
+{{- end }}

@@ -1,0 +1,300 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.20.1
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    helm.sh/resource-policy: keep
+  name: dynamicdnsrecords.dns.imaustink.github.io
+spec:
+  group: dns.imaustink.github.io
+  names:
+    categories:
+    - dns
+    kind: DynamicDNSRecord
+    listKind: DynamicDNSRecordList
+    plural: dynamicdnsrecords
+    shortNames:
+    - ddns
+    singular: dynamicdnsrecord
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.dnsName
+      name: DNS Name
+      type: string
+    - jsonPath: .status.address
+      name: Address
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.lastChangeTime
+      name: Changed
+      type: date
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          DynamicDNSRecord keeps a DNS record pointed at the cluster's public
+          address. The operator learns the address over DNS and writes it into an
+          external-dns DNSEndpoint of the same name, which external-dns publishes.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of DynamicDNSRecord
+            properties:
+              allowPrivateAddresses:
+                description: |-
+                  AllowPrivateAddresses lets the record point at an address that isn't
+                  a global unicast one (RFC 1918, CGNAT 100.64.0.0/10, loopback, ...).
+                  Off by default: such an answer means something between here and the
+                  internet is wrong, and publishing it would break the record.
+                type: boolean
+              dnsName:
+                description: DNSName is the record to keep pointed at the public address.
+                maxLength: 253
+                minLength: 1
+                type: string
+              endpoint:
+                description: Endpoint shapes the DNSEndpoint the operator writes.
+                properties:
+                  annotations:
+                    additionalProperties:
+                      type: string
+                    description: Annotations for the DNSEndpoint.
+                    type: object
+                  labels:
+                    additionalProperties:
+                      type: string
+                    description: |-
+                      Labels for the DNSEndpoint, e.g. one an external-dns label filter
+                      selects on.
+                    type: object
+                  providerSpecific:
+                    description: ProviderSpecific properties for the endpoint, passed
+                      through as-is.
+                    items:
+                      description: |-
+                        ProviderSpecificProperty is passed through to the DNSEndpoint as-is,
+                        e.g. external-dns.alpha.kubernetes.io/cloudflare-proxied.
+                      properties:
+                        name:
+                          type: string
+                        value:
+                          type: string
+                      required:
+                      - name
+                      - value
+                      type: object
+                    type: array
+                type: object
+              interval:
+                default: 5m
+                description: Interval is how often to check the public address.
+                type: string
+              quorum:
+                description: |-
+                  Quorum is how many resolvers must agree before the record changes.
+                  Defaults to a majority of the resolvers.
+                format: int32
+                minimum: 1
+                type: integer
+              recordTTL:
+                default: 300
+                description: RecordTTL is the TTL of the record, in seconds.
+                format: int64
+                minimum: 1
+                type: integer
+              resolvers:
+                description: |-
+                  Resolvers to ask for the public address. Left empty, the operator
+                  asks Google, OpenDNS and Cloudflare at their authoritative servers.
+                items:
+                  description: |-
+                    Resolver is one way to learn the public address over DNS: a query sent
+                    straight to a server that answers with the address the query came from.
+                  properties:
+                    class:
+                      default: IN
+                      description: |-
+                        Class is the DNS class to ask in. CH is for whoami-style queries such
+                        as Cloudflare's whoami.cloudflare.
+                      enum:
+                      - IN
+                      - CH
+                      type: string
+                    name:
+                      description: Name identifies the resolver in status, events
+                        and metrics.
+                      maxLength: 63
+                      minLength: 1
+                      type: string
+                    query:
+                      description: Query is the name to look up, e.g. o-o.myaddr.l.google.com.
+                      minLength: 1
+                      type: string
+                    server:
+                      description: |-
+                        Server is the DNS server to ask, as host or host:port (port 53 when
+                        left out). Ask the provider's authoritative server, not a recursive
+                        resolver: a recursive resolver answers with its own address.
+                      minLength: 1
+                      type: string
+                    type:
+                      description: |-
+                        Type is the record type to ask for. A answers with the address
+                        itself; TXT answers with it as text.
+                      enum:
+                      - A
+                      - TXT
+                      type: string
+                  required:
+                  - name
+                  - query
+                  - server
+                  - type
+                  type: object
+                maxItems: 16
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+            required:
+            - dnsName
+            type: object
+          status:
+            description: status defines the observed state of DynamicDNSRecord
+            properties:
+              address:
+                description: Address is the public address the record points at.
+                type: string
+              conditions:
+                description: |-
+                  Conditions: Ready is True when the resolvers reached quorum and the
+                  DNSEndpoint holds their answer.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              endpoint:
+                description: Endpoint is the name of the DNSEndpoint the operator
+                  writes.
+                type: string
+              lastChangeTime:
+                description: LastChangeTime is when Address last changed.
+                format: date-time
+                type: string
+              lastCheckTime:
+                description: LastCheckTime is when the resolvers were last asked.
+                format: date-time
+                type: string
+              observedGeneration:
+                description: ObservedGeneration is the generation last reconciled.
+                format: int64
+                type: integer
+              resolvers:
+                description: Resolvers holds what each resolver answered at the last
+                  check.
+                items:
+                  description: ResolverObservation is what one resolver answered at
+                    the last check.
+                  properties:
+                    address:
+                      description: Address it answered with, if any.
+                      type: string
+                    error:
+                      description: Error, if it didn't answer with an address.
+                      type: string
+                    name:
+                      description: Name of the resolver.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

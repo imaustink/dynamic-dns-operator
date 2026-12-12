@@ -1,0 +1,6 @@
+dynamic-dns-operator is running in {{ .Release.Namespace }}.
+
+Each DynamicDNSRecord gets a DNSEndpoint of the same name, which
+external-dns (with the crd source) publishes. See the records:
+
+  kubectl get dynamicdnsrecords -A

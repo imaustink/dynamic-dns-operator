@@ -1,0 +1,93 @@
+# -- Number of manager replicas. More than one requires leaderElection.enabled.
+replicaCount: 1
+
+image:
+  repository: ghcr.io/imaustink/dynamic-dns-operator
+  # -- Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  # -- Defaults to the release fullname.
+  name: ""
+  annotations: {}
+
+leaderElection:
+  enabled: true
+
+# -- Log level for the manager: debug, info or error.
+logLevel: info
+
+metrics:
+  # -- Serve Prometheus metrics over HTTPS on :8443, authorized via TokenReview/SubjectAccessReview.
+  enabled: false
+  service:
+    port: 8443
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+  # -- A PrometheusRule (Prometheus Operator) alerting when a record can't
+  # follow the public address: no quorum, a non-public answer, or a
+  # DNSEndpoint it doesn't own. The record keeps its last address meanwhile.
+  # Needs serviceMonitor.enabled (or another scrape of the metrics).
+  prometheusRule:
+    enabled: false
+    # -- How long a record must be not ready before the alert fires.
+    for: 30m
+    severity: warning
+    labels: {}
+
+rbac:
+  # -- Create ClusterRoles that aggregate edit/view rights on DynamicDNSRecords
+  # into the built-in "edit"/"admin" and "view" roles.
+  aggregateToDefaultRoles: true
+
+# -- DynamicDNSRecords to create with the release, each a DynamicDNSRecord
+# spec plus a name (and optional namespace, defaulting to the release's).
+# The operator writes a DNSEndpoint of the same name next to each, so put
+# them where your external-dns reads DNSEndpoints.
+# With Argo CD, the CRD and a record in one app need the CRD first: the chart
+# ships it in crds/, which Argo applies before the rest.
+records: []
+# - name: home
+#   namespace: external-dns
+#   dnsName: home.example.com
+#   recordTTL: 300
+#   interval: 5m
+#   endpoint:
+#     labels: {}
+
+# -- Extra manifests to render with the release (templated).
+extraObjects: []
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 5m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+priorityClassName: ""

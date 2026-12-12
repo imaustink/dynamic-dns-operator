@@ -1,0 +1,12 @@
+apiVersion: dns.imaustink.github.io/v1alpha1
+kind: DynamicDNSRecord
+metadata:
+  labels:
+    app.kubernetes.io/name: dynamic-dns-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: home
+  namespace: external-dns
+spec:
+  dnsName: home.example.com
+  recordTTL: 300
+  interval: 5m

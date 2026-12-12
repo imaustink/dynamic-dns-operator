@@ -1,0 +1,12 @@
+{{- range .Values.records }}
+---
+apiVersion: dns.imaustink.github.io/v1alpha1
+kind: DynamicDNSRecord
+metadata:
+  name: {{ required "records[].name is required" .name }}
+  namespace: {{ default $.Release.Namespace .namespace }}
+  labels:
+    {{- include "dynamic-dns-operator.labels" $ | nindent 4 }}
+spec:
+  {{- toYaml (omit . "name" "namespace") | nindent 2 }}
+{{- end }}
